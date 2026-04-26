@@ -3,75 +3,93 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Bill Tracker</title>
+  <title>Bill Tracker Pro</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <style>
-    * { box-sizing: border-box; font-family: Arial, sans-serif; }
+    * { box-sizing: border-box; font-family: Inter, sans-serif; }
     body {
       margin: 0;
-      background: #f5f7fb;
-      color: #222;
-      padding: 20px;
+      background: linear-gradient(135deg,#eef2ff,#f8fafc,#ffffff);
+      padding: 25px;
+      color: #1f2937;
     }
     .container {
-      max-width: 1200px;
+      max-width: 1300px;
       margin: auto;
       display: grid;
-      grid-template-columns: 1fr 400px;
-      gap: 20px;
+      grid-template-columns: 1.4fr 0.8fr;
+      gap: 24px;
     }
     .card {
-      background: white;
-      border-radius: 20px;
-      padding: 20px;
-      box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+      background: rgba(255,255,255,0.95);
+      border-radius: 24px;
+      padding: 24px;
+      box-shadow: 0 15px 35px rgba(0,0,0,0.08);
     }
-    h1 { margin-top: 0; }
-    input {
+    h1,h2,h3 { margin-top: 0; }
+    input, select {
       width: 100%;
-      padding: 12px;
+      padding: 14px;
       margin: 8px 0;
       border: 1px solid #ddd;
-      border-radius: 10px;
+      border-radius: 12px;
+      font-size: 15px;
     }
     button {
-      padding: 12px 18px;
-      border: none;
-      border-radius: 10px;
-      background: #4f46e5;
+      background: #6366f1;
       color: white;
-      cursor: pointer;
+      border: none;
+      padding: 14px 18px;
+      border-radius: 12px;
       font-weight: bold;
+      cursor: pointer;
     }
+    button:hover { opacity: 0.9; }
     .bill-item {
-      border: 1px solid #eee;
-      border-radius: 15px;
-      padding: 15px;
       margin-top: 15px;
+      padding: 18px;
+      border-radius: 18px;
+      background: #f9fafb;
+      border: 1px solid #eee;
     }
     .bill-item img {
       width: 100%;
       max-height: 180px;
       object-fit: cover;
-      border-radius: 10px;
-      margin-top: 10px;
+      border-radius: 12px;
+      margin-top: 12px;
     }
-    .amount {
-      font-size: 22px;
+    .category-pill {
+      display: inline-block;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: #e0e7ff;
+      color: #4338ca;
+      font-size: 13px;
       font-weight: bold;
-      color: #4f46e5;
+      margin-top: 8px;
     }
     .delete-btn {
+      margin-top: 12px;
       background: #dc2626;
-      margin-top: 10px;
+    }
+    .stats {
+      display: grid;
+      gap: 20px;
     }
     .total-box {
       text-align: center;
-      margin-bottom: 20px;
+      padding: 20px;
+      border-radius: 20px;
+      background: #f8fafc;
     }
     .total {
-      font-size: 32px;
-      font-weight: bold;
+      font-size: 36px;
+      font-weight: 900;
+      color: #4f46e5;
+    }
+    .chart-wrap {
+      height: 350px;
     }
     @media (max-width: 900px) {
       .container { grid-template-columns: 1fr; }
@@ -79,126 +97,157 @@
   </style>
 </head>
 <body>
-  <h1>💵 Bill Payment Tracker</h1>
+  <h1>💸 Personal Bill Tracker</h1>
 
   <div class="container">
     <div class="card">
-      <h2>Add Bill</h2>
-      <input id="billTitle" placeholder="Bill title (ex: Rent, Electric)" />
+      <h2>Add Payment</h2>
+      <input id="billTitle" placeholder="Bill title (Rent, Grocery, Gas...)" />
       <input id="billAmount" type="number" placeholder="Payment amount" />
       <input id="billDate" type="date" />
+
+      <select id="billCategory">
+        <option value="Bills">Bills</option>
+        <option value="Groceries">Groceries</option>
+        <option value="Gas">Gas</option>
+        <option value="Home">Home</option>
+        <option value="Subscriptions">Subscriptions</option>
+        <option value="Other">Other</option>
+      </select>
+
       <input id="billImage" type="file" accept="image/*" />
       <button onclick="addBill()">Add Payment</button>
 
       <div id="billList"></div>
     </div>
 
-    <div class="card">
-      <div class="total-box">
+    <div class="stats">
+      <div class="card total-box">
         <h2>Total Paid</h2>
         <div class="total" id="totalPaid">$0.00</div>
       </div>
-      <canvas id="billChart"></canvas>
+
+      <div class="card">
+        <h2>Spending by Category</h2>
+        <div class="chart-wrap">
+          <canvas id="billChart"></canvas>
+        </div>
+      </div>
     </div>
   </div>
 
-  <script>
-    let bills = JSON.parse(localStorage.getItem('bills')) || [];
-    let chart;
+<script>
+let bills = JSON.parse(localStorage.getItem('bills')) || [];
+let chart;
 
-    function saveBills() {
-      localStorage.setItem('bills', JSON.stringify(bills));
+function saveBills() {
+  localStorage.setItem('bills', JSON.stringify(bills));
+}
+
+function addBill() {
+  const title = document.getElementById('billTitle').value.trim();
+  const amount = parseFloat(document.getElementById('billAmount').value);
+  const date = document.getElementById('billDate').value;
+  const category = document.getElementById('billCategory').value;
+  const imageFile = document.getElementById('billImage').files[0];
+
+  if (!title || !amount || !date) {
+    alert('Fill all fields');
+    return;
+  }
+
+  if (imageFile) {
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      saveBill(title, amount, date, category, e.target.result);
+    };
+    reader.readAsDataURL(imageFile);
+  } else {
+    saveBill(title, amount, date, category, '');
+  }
+}
+
+function saveBill(title, amount, date, category, image) {
+  bills.push({
+    id: Date.now(),
+    title,
+    amount,
+    date,
+    category,
+    image
+  });
+
+  saveBills();
+  renderBills();
+
+  document.getElementById('billTitle').value = '';
+  document.getElementById('billAmount').value = '';
+  document.getElementById('billDate').value = '';
+  document.getElementById('billImage').value = '';
+}
+
+function deleteBill(id) {
+  bills = bills.filter(b => b.id !== id);
+  saveBills();
+  renderBills();
+}
+
+function renderBills() {
+  const billList = document.getElementById('billList');
+  billList.innerHTML = '';
+
+  let total = 0;
+
+  bills.forEach(bill => {
+    total += bill.amount;
+
+    const div = document.createElement('div');
+    div.className = 'bill-item';
+    div.innerHTML = `
+      <h3>${bill.title}</h3>
+      <p><strong>$${bill.amount.toFixed(2)}</strong></p>
+      <p>Paid: ${bill.date}</p>
+      <div class="category-pill">${bill.category}</div>
+      ${bill.image ? `<img src="${bill.image}" />` : ''}
+      <button class="delete-btn" onclick="deleteBill(${bill.id})">Delete</button>
+    `;
+    billList.appendChild(div);
+  });
+
+  document.getElementById('totalPaid').textContent = `$${total.toFixed(2)}`;
+  renderChart();
+}
+
+function renderChart() {
+  const categoryTotals = {};
+
+  bills.forEach(bill => {
+    if (!categoryTotals[bill.category]) {
+      categoryTotals[bill.category] = 0;
     }
+    categoryTotals[bill.category] += bill.amount;
+  });
 
-    function addBill() {
-      const title = document.getElementById('billTitle').value.trim();
-      const amount = parseFloat(document.getElementById('billAmount').value);
-      const date = document.getElementById('billDate').value;
-      const imageFile = document.getElementById('billImage').files[0];
+  const ctx = document.getElementById('billChart');
 
-      if (!title || !amount || !date) {
-        alert('Please fill all fields');
-        return;
-      }
+  if (chart) chart.destroy();
 
-      if (imageFile) {
-        const reader = new FileReader();
-        reader.onload = function(e) {
-          saveBill(title, amount, date, e.target.result);
-        };
-        reader.readAsDataURL(imageFile);
-      } else {
-        saveBill(title, amount, date, '');
-      }
+  chart = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels: Object.keys(categoryTotals),
+      datasets: [{
+        data: Object.values(categoryTotals)
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false
     }
+  });
+}
 
-    function saveBill(title, amount, date, image) {
-      bills.push({
-        id: Date.now(),
-        title,
-        amount,
-        date,
-        image
-      });
-
-      saveBills();
-      renderBills();
-
-      document.getElementById('billTitle').value = '';
-      document.getElementById('billAmount').value = '';
-      document.getElementById('billDate').value = '';
-      document.getElementById('billImage').value = '';
-    }
-
-    function deleteBill(id) {
-      bills = bills.filter(bill => bill.id !== id);
-      saveBills();
-      renderBills();
-    }
-
-    function renderBills() {
-      const billList = document.getElementById('billList');
-      billList.innerHTML = '';
-
-      let total = 0;
-
-      bills.forEach(bill => {
-        total += bill.amount;
-
-        const div = document.createElement('div');
-        div.className = 'bill-item';
-        div.innerHTML = `
-          <h3>${bill.title}</h3>
-          <div class="amount">$${bill.amount.toFixed(2)}</div>
-          <p>Paid on: ${bill.date}</p>
-          ${bill.image ? `<img src="${bill.image}" />` : ''}
-          <button class="delete-btn" onclick="deleteBill(${bill.id})">Delete</button>
-        `;
-        billList.appendChild(div);
-      });
-
-      document.getElementById('totalPaid').textContent = `$${total.toFixed(2)}`;
-      renderChart();
-    }
-
-    function renderChart() {
-      const ctx = document.getElementById('billChart');
-
-      if (chart) chart.destroy();
-
-      chart = new Chart(ctx, {
-        type: 'bar',
-        data: {
-          labels: bills.map(b => b.title),
-          datasets: [{
-            label: 'Amount Paid',
-            data: bills.map(b => b.amount)
-          }]
-        }
-      });
-    }
-
-    renderBills();
-  </script>
+renderBills();
+</script>
 </body>
 </html>
